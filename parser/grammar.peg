@@ -90,7 +90,7 @@ Comment <-
     "#" [^\n]*
 
 KeyVal <-
-    idnt:UCIdentifier Ws+ value:SimpleAttrVal (Ws+ Comment)? {
+    idnt:UCIdentifier Ws+ value:(QuotedVal / SimpleAttrVal) (Ws+ Comment)? {
         tIdnt, ok := idnt.(string)
         if !ok {
             return nil, fmt.Errorf("invalid keyval name type")
@@ -98,25 +98,6 @@ KeyVal <-
         tValue, ok := value.(string)
         if !ok {
             return nil, fmt.Errorf("invalid keyval value type %s - expected string", reflect.TypeOf(value))
-        }
-        ans := &KeyVal{Name: tIdnt, Value: tValue}
-        return ans, nil
-    } /
-    idnt:UCIdentifier Ws+ "\"" value:AttrVal?  "\""  (Ws+ Comment)? {
-        tIdnt, ok := idnt.(string)
-        if !ok {
-            return nil, fmt.Errorf("invalid keyval name type")
-        }
-        var tValue string
-        if value == nil {
-            tValue = ""
-
-        } else {
-            var ok bool
-            tValue, ok = value.(string)
-            if !ok {
-                return nil, fmt.Errorf("invalid keyval value type %s - expected string", reflect.TypeOf(value))
-            }
         }
         ans := &KeyVal{Name: tIdnt, Value: tValue}
         return ans, nil
@@ -214,23 +195,12 @@ NewLine <- [\n]
 
 Tab <- [\t]
 
-AttrVal <-
-    v:(SimpleAttrVal / Ws)+ {
-
-    vt, ok := v.([]any)
-    if !ok {
-        return nil, fmt.Errorf("invalid type for SimpleAttrVal")
+// QuotedVal follows Manatee (corp/corpconf.y) - anything but the
+// enclosing quote and a newline is allowed, with no escape sequences.
+QuotedVal <-
+    ('"' [^"\n]* '"' / "'" [^'\n]* "'") {
+        return string(c.text[1:len(c.text)-1]), nil
     }
-    var ans strings.Builder
-    for _, itemX := range vt {
-        tItemX, ok := itemX.(string)
-        if !ok {
-            return nil, fmt.Errorf("invalid type for SimpleAttrVal")
-        }
-        ans.WriteString(tItemX)
-    }
-    return ans.String(), nil
-}
 
 SimpleAttrVal <-
     s:(Letter / LetterPh / SpecChar)+ {
@@ -270,7 +240,7 @@ UCIdentifier <-
     }
 
 LCIdentifier <-
-    [a-zA-Z][a-zA-Z0-9_]* {
+    [a-zA-Z][a-zA-Z0-9_-]* {
         return string(c.text), nil
     }
 
